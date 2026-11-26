@@ -1,41 +1,45 @@
-// Sky Courier — Ring Run: the hand-in program (Node 22, standard library only).
-// It copies this repository's game/ and screenshots/ to /output and writes
-// /output/dossier.json, the summary the judge reads, with the vendored
-// make.fun library. Outside the grader's container, MAKEFUN_OUTPUT_DIR
-// stands in for /output:
+// Sky Courier: Storm Run — the hand-in program (Node 22, stdlib only).
+// It copies this repository's game/ and screenshots/ into the output
+// directory and writes output/dossier.json with the vendored make.fun
+// library, so the judge can read the game. Outside the grader, set
+// MAKEFUN_OUTPUT_DIR to choose where the output goes:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
-// The program is deterministic: running it twice writes the same bytes.
+// Running it twice writes the same bytes every time.
 
 import { cpSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
 
-const here = fileURLToPath(new URL('.', import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-const gameDir = join(here, 'game');
-const shotsDir = join(here, 'screenshots');
+const root = fileURLToPath(new URL('.', import.meta.url));
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const gameDir = join(root, 'game');
+const shotsDir = join(root, 'screenshots');
 
-if (!existsSync(gameDir)) throw new Error('game/ is missing from the repository');
-if (!existsSync(shotsDir)) throw new Error('screenshots/ is missing from the repository');
-const shotCount = readdirSync(shotsDir).filter((name) => !name.startsWith('.')).length;
-if (shotCount < 3 || shotCount > 4) {
-  throw new Error(`screenshots/ must hold 3 or 4 images, found ${shotCount}`);
+if (!existsSync(gameDir)) {
+  throw new Error('game/ is missing from this repository');
+}
+if (!existsSync(shotsDir)) {
+  throw new Error('screenshots/ is missing from this repository');
+}
+const shotFiles = readdirSync(shotsDir).filter((name) => !name.startsWith('.'));
+if (shotFiles.length < 3 || shotFiles.length > 4) {
+  throw new Error(`screenshots/ must hold 3 or 4 images, found ${shotFiles.length}`);
 }
 
-mkdirSync(out, { recursive: true });
-cpSync(gameDir, join(out, 'game'), { recursive: true });
-mkdirSync(join(out, 'screenshots'), { recursive: true });
-cpSync(shotsDir, join(out, 'screenshots'), { recursive: true });
+mkdirSync(outDir, { recursive: true });
+cpSync(gameDir, join(outDir, 'game'), { recursive: true });
+mkdirSync(join(outDir, 'screenshots'), { recursive: true });
+cpSync(shotsDir, join(outDir, 'screenshots'), { recursive: true });
 
-// The scorer's own caps (reference/gate.json): only text_max_bytes shapes the
-// bytes; the others refuse an entry the scorer would refuse (more than 4
-// screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of
-// game files, in all, or a path under game/ over 1000 bytes: game/ counts
-// beside /output's own 1000-entry cap, its screenshots/ and dossier.json).
+// The scorer's caps: only text_max_bytes shapes the bytes, the rest refuse
+// an entry the scorer would refuse (a fifth screenshot or one over 256 KiB,
+// more than 993 files in game/ or 48 MiB of game files in all, a game/ path
+// over 1000 bytes; game/ shares the output cap of 1000 entries with the
+// screenshots/ and the dossier itself).
 writeFileSync(
-  join(out, 'dossier.json'),
-  buildDossier(out, {
+  join(outDir, 'dossier.json'),
+  buildDossier(outDir, {
     text_max_bytes: 163840,
     screenshots: { max: 4, max_bytes: 262144 },
     game_max_files: 993,
